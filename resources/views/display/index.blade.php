@@ -36,8 +36,18 @@
 
         <section class="flex h-screen flex-col overflow-hidden bg-page px-10 py-18">
             <div class="mx-auto w-full max-w-7xl">
-                <h1 class="text-3xl font-semibold text-primary">Formulir Buku Tamu - {{ $opd->kode_opd }}</h1>
-                <p class="mt-2 text-xl text-ink">Kolom bertanda <span class="text-danger">*</span> wajib diisi.</p>
+                <div class="flex items-start justify-between gap-6">
+                    <div>
+                        <h1 class="text-3xl font-semibold text-primary">Formulir Buku Tamu - {{ $opd->kode_opd }}</h1>
+                        <p class="mt-2 text-xl text-ink">Kolom bertanda <span class="text-danger">*</span> wajib diisi.</p>
+                    </div>
+
+                    <button type="button" x-show="canFullscreen && ! fullscreen" x-cloak @click="enterFullscreen()"
+                        class="flex h-14 shrink-0 items-center gap-3 rounded-md border border-inactive bg-white px-6 text-lg font-medium text-ink hover:bg-slate-100">
+                        <img src="{{ asset('images/icons/placeholder.svg') }}" alt="" class="size-6">
+                        Layar penuh
+                    </button>
+                </div>
 
                 @error('form')
                     <div role="alert" data-display-error class="mt-4 rounded-md bg-danger/10 px-5 py-4 text-xl font-medium text-danger">{{ $message }}</div>

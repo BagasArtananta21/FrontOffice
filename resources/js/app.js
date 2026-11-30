@@ -4,8 +4,12 @@ import Swal from "sweetalert2";
 
 window.Alpine = Alpine;
 
+const WAKE_DISTANCE_PX = 10;
+
 Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloadKey = null, clearFormKey = null, idleMinutes = 5) => ({
     screensaver: false,
+    fullscreen: document.fullscreenElement !== null,
+    canFullscreen: document.fullscreenEnabled,
     offline: false,
     submitting: false,
     idleTimer: null,
@@ -31,6 +35,10 @@ Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloa
             });
         }
 
+        document.addEventListener('fullscreenchange', () => {
+            this.fullscreen = document.fullscreenElement !== null;
+        });
+
         this.watchActivity();
         this.poll();
         setInterval(() => this.poll(), 3000);
@@ -47,7 +55,7 @@ Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloa
     },
 
     watchActivity(){
-        ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach((event) => {
+        ['pointerdown', 'keydown', 'wheel'].forEach((event) => {
             window.addEventListener(event, () => {
                 if (!this.screensaver) {
                     this.resetIdleTimer();
@@ -55,7 +63,34 @@ Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloa
             }, {passive: true});
         });
 
+        let anchor = null;
+
+        window.addEventListener('pointermove', (event) => {
+            if (!this.screensaver) {
+                anchor = {x: event.clientX, y: event.clientY};
+                this.resetIdleTimer();
+                return;
+            }
+
+            if (event.pointerType !== 'mouse') {
+                return;
+            }
+
+            if (anchor === null) {
+                anchor = {x: event.clientX, y: event.clientY};
+                return;
+            }
+
+            if (Math.hypot(event.clientX - anchor.x, event.clientY - anchor.y) >= WAKE_DISTANCE_PX) {
+                this.wake();
+            }
+        }, {passive: true});
+
         this.resetIdleTimer();
+    },
+
+    enterFullscreen(){
+        document.documentElement.requestFullscreen().catch(() => {});
     },
 
     clearForm(){
