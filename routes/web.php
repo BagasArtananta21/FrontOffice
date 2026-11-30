@@ -17,12 +17,16 @@ Route::get('/', function (Request $request) {
 }) -> middleware('not_display');
 
 
-Route::middleware(['not_display', 'guest'])->group(function (){
+Route::middleware(['guest'])->group(function (){
     Route::get('/login', [LoginController::class, 'create']) -> name('login');
     Route::post('/login', [LoginController::class, 'store']) 
         ->middleware('throttle:login')     
         ->name('login.store');
 });
+
+Route::get('/open-display', [DisplayController::class, 'open'])
+    ->middleware('auth')
+    ->name('display.open');
 
 Route::get('/display/pair', [DisplayController::class, 'pairForm'])
     ->name('display.pair');

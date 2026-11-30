@@ -81,17 +81,18 @@ class DisplayDeviceService
     {
         $device = $this->findActiveByPin($pin);
 
-        if ($device === null) {
-            return null;
-        }
+        return $device === null ? null : $this->claim($device);
+    }
 
+    public function claim(DisplayDevice $device): ?string
+    {
         $token = Str::random(40);
 
         $claimed = DisplayDevice::withoutGlobalScope('opd')
             ->whereKey($device->id)
             ->whereNull('token_hash')
             ->update(['token_hash' => hash('sha256', $token)]);
-        
+
         return $claimed === 1 ? $token : null;
     }
 

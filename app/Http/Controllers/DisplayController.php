@@ -25,6 +25,8 @@ class DisplayController extends Controller
 {
     private const PAIR_FAILED = 'PIN tidak valid atau tidak dapat digunakan. Bila PIN sudah benar, coba tekan "Putuskan Display" di panel admin, lalu coba lagi.';
 
+    private const OPEN_FAILED = 'Display tidak dapat dibuka. Bila sudah terpasang di browser atau PC lain, tekan "Putuskan display" di panel admin, lalu buka halaman ini lagi.';
+
     private const TIMEOUT_NOTICE = [
         'title' => 'Waktu tanda tangan habis',
         'text' => 'Kunjungan Anda tetap tercatat tanpa tanda tangan.',
@@ -91,6 +93,35 @@ class DisplayController extends Controller
             Log::warning('Pemasangan Display Gagal', ['ip' => $request->ip()]);
             throw ValidationException::withMessages(['pin' => self::PAIR_FAILED]);
         }
+
+        return redirect()->route('display.show')
+            ->withCookie(cookie()->forever(DisplayDevice::COOKIE, $token));
+    }
+
+    public function open(Request $request, DisplayDeviceService $displays): RedirectResponse
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $user->canAccessPanel(filament()->getPanel('admin')),
+            403,
+            'Hanya Admin FO yang dapat membuka display dari halaman ini.',
+        );
+
+        $current = DisplayDevice::findActiveByToken($request->cookie(DisplayDevice::COOKIE));
+
+        if ($current?->opd_id === $user->opd_id) {
+            return redirect()->route('display.show');
+        }
+
+        $device = DisplayDevice::query()
+            ->where('opd_id', $user->opd_id)
+            ->where('aktif', true)
+            ->first();
+
+        $token = $device ? $displays->claim($device) : null;
+
+        abort_if($token === null, 403, self::OPEN_FAILED);
 
         return redirect()->route('display.show')
             ->withCookie(cookie()->forever(DisplayDevice::COOKIE, $token));

@@ -46,6 +46,10 @@
                 <li>Ketik PIN display, lalu tekan Pasangkan Perangkat</li>
             </ol>
 
+            <p class="mt-2 text-xs text-gray-500">
+                Bila PC ini juga dipakai sebagai display, tekan Buka display di tab baru di bagian atas halaman. PIN tidak diperlukan.
+            </p>
+
             <div class="mt-auto pt-4">
                 {{ $this->showPinAction }}
             </div>

@@ -22,7 +22,15 @@
 
             <form method="POST" action="{{ route('login') }}" class="mt-6 space-y-5">
                 @csrf
-
+                
+                @if ($errors->any())
+                    <div role="alert" class="rounded-md bg-danger/5 px-3 py-2 text-center">
+                        @foreach ($errors->all() as $message)
+                            <p class="text-sm font-medium text-danger">{{ $message }}</p>
+                        @endforeach
+                    </div>
+                @endif
+                
                 <div>
                     <label for="email" class="mb-1.5 block text-sm font-medium text-primary">Email</label>
                     <div class="relative">
@@ -82,14 +90,6 @@
                     Masuk ke Akun
                     <img src="{{ asset('images/icons/arrow-right.svg') }}" alt="" class="size-4">
                 </button>
-                @if ($errors->any())
-                    <div role="alert" class="rounded-md bg-danger/5 px-3 py-2 text-center">
-                        @foreach ($errors->all() as $message)
-                            <p class="text-sm font-medium text-danger">{{ $message }}</p>
-                        @endforeach
-                    </div>
-                @endif
-
             </form>
 
             <div class="my-5 flex items-center gap-3">

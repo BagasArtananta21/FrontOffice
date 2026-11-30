@@ -13,6 +13,7 @@ use App\Filament\Admin\Widgets\DisplayStatus;
 use Filament\Actions\Action;
 use App\Exceptions\DisplayUnavailableException;
 use App\Models\Kunjungan;
+use App\Models\DisplayDevice;
 use Illuminate\Database\QueryException;
 
 class ManageKunjungans extends ManageRecords
@@ -24,6 +25,13 @@ class ManageKunjungans extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('openDisplay')
+                ->label('Buka display di tab baru')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->url(route('display.open'), shouldOpenInNewTab: true)
+                ->outlined()
+                ->visible(fn (): bool => $this->canOpenDisplayHere()),
+
             Action::make('manualInput')
                 ->label('Input Tamu Manual')
                 ->modalHeading('Input Tamu Manual')
@@ -85,6 +93,21 @@ class ManageKunjungans extends ManageRecords
                 }),
 
         ];
+    }
+
+    private function canOpenDisplayHere(): bool
+    {
+        $device = DisplayDevice::query()->where('aktif', true)->first();
+
+        if ($device === null) {
+            return false;
+        }
+
+        if (! $device->isPaired()) {
+            return true;
+        }
+
+        return DisplayDevice::findActiveByToken(request()->cookie(DisplayDevice::COOKIE))?->is($device) === true;
     }
 
     protected function getHeaderWidgets(): array

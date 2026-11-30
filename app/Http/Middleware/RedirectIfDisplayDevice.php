@@ -16,7 +16,7 @@ class RedirectIfDisplayDevice
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (DisplayDevice::findActiveByToken($request->cookie(DisplayDevice::COOKIE))) {
+        if (! $request->user() && DisplayDevice::findActiveByToken($request->cookie(DisplayDevice::COOKIE))) {
             return redirect()->route('display.show');
         }
 

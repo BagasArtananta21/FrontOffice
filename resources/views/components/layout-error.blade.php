@@ -12,11 +12,12 @@
     $homeUrl = url('/');
 
     try {
-        $isDisplay = \App\Models\DisplayDevice::findActiveByToken(
-            request()->cookie(\App\Models\DisplayDevice::COOKIE)
-        ) !== null;
-
         $user = auth()->user();
+
+        $isDisplay = ($user === null || request()->is('display', 'display/*'))
+            && \App\Models\DisplayDevice::findActiveByToken(
+                request()->cookie(\App\Models\DisplayDevice::COOKIE)
+            ) !== null;
 
         $homeUrl = $isDisplay
             ? url('/display')
