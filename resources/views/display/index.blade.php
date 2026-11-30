@@ -10,7 +10,7 @@
 </head>
 <body
     class="min-h-screen"
-    x-data="displayScreen('{{ route('display.status') }}', @js($waitingKey), @js($notice), @js($reloadKey), @js($clearFormKey), @js($idleMinutes))"
+    x-data="displayScreen('{{ route('display.status') }}', @js($waitingKey), @js($notice), @js($reloadKey), @js($clearFormKey), @js($idleMinutes), @js($confirmationSeconds))"
     x-init="start()"
 >
     @if ($summary)
@@ -34,6 +34,11 @@
             @endif
         </section>
 
+        {{-- Thank-you screen on the same page, so a fullscreen display stays fullscreen after a submit. --}}
+        <section x-show="confirmed" x-cloak class="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden bg-white px-12 text-center">
+            @include('display.partials.thank-you', ['seconds' => $confirmationSeconds])
+        </section>
+
         <section class="flex h-screen flex-col overflow-hidden bg-page px-10 py-18">
             <div class="mx-auto w-full max-w-7xl">
                 <div class="flex items-start justify-between gap-6">
@@ -53,7 +58,9 @@
                     <div role="alert" data-display-error class="mt-4 rounded-md bg-danger/10 px-5 py-4 text-xl font-medium text-danger">{{ $message }}</div>
                 @enderror
 
-                <form x-ref="guestForm" @submit="submitting = true" method="POST" action="{{ route('display.kunjungan.store') }}" class="mt-6 grid grid-cols-2 content-start gap-x-10 gap-y-8">
+                <div x-show="formError" x-cloak x-text="formError" role="alert" class="mt-4 rounded-md bg-danger/10 px-5 py-4 text-xl font-medium text-danger"></div>
+
+                <form x-ref="guestForm" @submit.prevent="submitVisit($event)" method="POST" action="{{ route('display.kunjungan.store') }}" class="mt-6 grid grid-cols-2 content-start gap-x-10 gap-y-8">
                     @csrf
                     <div class="space-y-6">
                         <x-display.field name="nama_tamu" label="Nama" required>

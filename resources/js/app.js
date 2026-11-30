@@ -6,10 +6,21 @@ window.Alpine = Alpine;
 
 const WAKE_DISTANCE_PX = 10;
 
-Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloadKey = null, clearFormKey = null, idleMinutes = 5) => ({
+const FULLSCREEN_KEY = 'efo-display-fullscreen';
+
+const SUBMIT_FAILED = 'Terjadi kesalahan. Silakan coba lagi atau hubungi petugas.';
+const SUBMIT_THROTTLED = 'Terlalu banyak pengiriman. Tunggu sebentar, lalu coba lagi.';
+const SUBMIT_OFFLINE = 'Tidak terhubung ke server. Periksa jaringan, lalu coba lagi.';
+
+Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloadKey = null, clearFormKey = null, idleMinutes = 5, confirmationSeconds = 5) => ({
     screensaver: false,
+    confirmed: false,
+    confirmTimer: null,
+    errors: {},
+    formError: null,
     fullscreen: document.fullscreenElement !== null,
     canFullscreen: document.fullscreenEnabled,
+    leaving: false,
     offline: false,
     submitting: false,
     idleTimer: null,
@@ -35,10 +46,18 @@ Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloa
             });
         }
 
+        window.addEventListener('beforeunload', () => { this.leaving = true; });
+
         document.addEventListener('fullscreenchange', () => {
             this.fullscreen = document.fullscreenElement !== null;
+
+            // Esc by the officer means "stop"; leaving the page does not.
+            if (!this.fullscreen && !this.leaving) {
+                localStorage.removeItem(FULLSCREEN_KEY);
+            }
         });
 
+        this.restoreFullscreen();
         this.watchActivity();
         this.poll();
         setInterval(() => this.poll(), 3000);
@@ -90,7 +109,30 @@ Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloa
     },
 
     enterFullscreen(){
+        localStorage.setItem(FULLSCREEN_KEY, '1');
         document.documentElement.requestFullscreen().catch(() => {});
+    },
+
+    // The Fullscreen API ends on every page change (submit, reload), and a
+    // browser only grants it during a user gesture, so it comes back on the
+    // first click, tap or key press of the next page.
+    restoreFullscreen(){
+        if (!this.canFullscreen || localStorage.getItem(FULLSCREEN_KEY) !== '1') {
+            return;
+        }
+
+        const events = ['click', 'keydown', 'touchend'];
+        const stop = () => events.forEach((name) => window.removeEventListener(name, restore, true));
+        const restore = () => {
+            if (document.fullscreenElement !== null) {
+                stop();
+                return;
+            }
+
+            document.documentElement.requestFullscreen().then(stop).catch(() => {});
+        };
+
+        events.forEach((name) => window.addEventListener(name, restore, true));
     },
 
     clearForm(){
@@ -110,7 +152,75 @@ Alpine.data('displayScreen', (statusUrl, waitingKey = null, notice = null, reloa
         form.querySelectorAll('select').forEach((field) => { field.selectedIndex = 0; });
         document.querySelectorAll('[data-display-error]').forEach((el) => el.remove());
 
+        this.errors = {};
+        this.formError = null;
+
         window.dispatchEvent(new CustomEvent('display-clear-form'));
+    },
+
+    // Sends the guest form without leaving the page, so a fullscreen display
+    // stays fullscreen. The server answers JSON (DisplayController::storeVisit()).
+    async submitVisit(event){
+        const form = event.target;
+
+        if (this.submitting) {
+            return;
+        }
+
+        this.submitting = true;
+        this.errors = {};
+        this.formError = null;
+        document.querySelectorAll('[data-display-error]').forEach((el) => el.remove());
+
+        let response;
+
+        try {
+            response = await fetch(form.action, {
+                method: 'POST',
+                headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+                body: new FormData(form),
+            });
+        } catch {
+            this.submitting = false;
+            this.formError = SUBMIT_OFFLINE;
+            return;
+        }
+
+        this.submitting = false;
+
+        if (response.ok) {
+            this.showConfirmation();
+            return;
+        }
+
+        if (response.status === 422) {
+            this.errors = (await response.json().catch(() => ({}))).errors ?? {};
+            return;
+        }
+
+        // 409: a signature request is waiting; 403: this browser is no longer the display.
+        if (response.status === 409 || response.status === 403) {
+            window.location.reload();
+            return;
+        }
+
+        this.formError = response.status === 429 ? SUBMIT_THROTTLED : SUBMIT_FAILED;
+
+        // 419: the CSRF token went stale; the next poll hands out a fresh one.
+        if (response.status === 419) {
+            this.poll();
+        }
+    },
+
+    showConfirmation(){
+        document.activeElement?.blur();
+        this.clearForm();
+        this.confirmed = true;
+        clearTimeout(this.confirmTimer);
+        this.confirmTimer = setTimeout(() => {
+            this.confirmed = false;
+            this.resetIdleTimer();
+        }, confirmationSeconds * 1000);
     },
 
 

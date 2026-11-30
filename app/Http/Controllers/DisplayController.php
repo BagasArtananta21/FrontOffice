@@ -34,6 +34,8 @@ class DisplayController extends Controller
     
     private const SHOWN_VISIT_SESSION_KEY = 'display_shown_visit';
 
+    private const SUBMIT_FAILED = 'Terjadi kesalahan. Silakan coba lagi atau hubungi petugas.';
+
     public function pairForm(): View {
         return view('display.pair');
     }
@@ -57,6 +59,7 @@ class DisplayController extends Controller
             'idleMinutes' => app(SystemSettingService::class)->get(SystemSettingService::IDLE_SCREENSAVER_MINUTES),
             'slides' => SlideIdle::query()->orderBy('urutan')->get(),
             'slideSeconds' => app(SystemSettingService::class)->get(SystemSettingService::SLIDE_DURATION_SECONDS),
+            'confirmationSeconds' => app(SystemSettingService::class)->get(SystemSettingService::CONFIRMATION_SECONDS),
         ]);
     }
 
@@ -135,26 +138,40 @@ class DisplayController extends Controller
         return redirect()->route('display.pair');
     }
 
-    public function storeVisit(StoreKunjunganRequest $request, KunjunganService $kunjunganService): RedirectResponse
+    /**
+     * The display page sends the form with fetch and expects JSON, so the guest
+     * stays on the same page and the Fullscreen API is not ended. A plain form
+     * post (no JavaScript) still gets the redirects.
+     */
+    public function storeVisit(StoreKunjunganRequest $request, KunjunganService $kunjunganService): RedirectResponse|JsonResponse
     {
         /** @var DisplayDevice $device */
         $device = $request->attributes->get('display_device');
+        $wantsJson = $request->expectsJson();
 
         try {
             $kunjungan = $kunjunganService->submitFromDisplay($device, $request->validated());
         } catch (QueryException|SignatureStorageException $e) {
             report($e);
 
+            if ($wantsJson) {
+                return response()->json(['message' => self::SUBMIT_FAILED], 500);
+            }
+
             return back()
                 ->withInput()
-                ->withErrors(['form' => 'Terjadi kesalahan. Silakan coba lagi atau hubungi petugas.']);
+                ->withErrors(['form' => self::SUBMIT_FAILED]);
         }
 
         if (! $kunjungan) {
-            return redirect()->route('display.show');
+            return $wantsJson
+                ? response()->json(['status' => 'waiting'], 409)
+                : redirect()->route('display.show');
         }
 
-        return redirect()->route('display.confirmation');
+        return $wantsJson
+            ? response()->json(['status' => 'ok'])
+            : redirect()->route('display.confirmation');
     }
 
 

@@ -58,6 +58,20 @@ class DisplaySettingsTest extends TestCase
 
         $html = $this->asDisplay()->get(route('display.show'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/x-data="displayScreen\([^"]*, 7\)"/', $html);
+        // The idle minutes come right before the thank-you seconds (the last argument since 30 Nov).
+        $this->assertMatchesRegularExpression('/x-data="displayScreen\([^"]*, 7, \d+\)"/', $html);
+    }
+
+    public function test_the_thank_you_seconds_are_the_last_argument_of_the_display_component(): void
+    {
+        app(Settings::class)->update([
+            Settings::IDLE_SCREENSAVER_MINUTES => 7,
+            Settings::CONFIRMATION_SECONDS => 9,
+        ]);
+
+        $html = $this->asDisplay()->get(route('display.show'))->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/x-data="displayScreen\([^"]*, 7, 9\)"/', $html);
+        $this->assertStringContainsString('animation-duration: 9s', $html);
     }
 }

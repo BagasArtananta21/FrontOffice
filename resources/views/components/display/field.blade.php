@@ -13,4 +13,8 @@
     @error($name)
         <p data-display-error class="mt-2 text-lg text-danger">{{ $message }}</p>
     @enderror
+
+    {{-- Errors returned to the fetch submit (displayScreen.errors). --}}
+    <p x-show="errors[@js($name)]" x-cloak x-text="errors[@js($name)]?.[0]" class="mt-2 text-lg text-danger"></p>
+
 </div>

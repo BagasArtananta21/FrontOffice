@@ -33,6 +33,10 @@ class QueryBudgetTest extends TestCase
 
         $this->setUpDisplay();
         $this->withoutVite();
+
+        // Fixed midday clock: visits made "a few minutes ago" must stay on today
+        // (a run just after midnight used to push them to yesterday).
+        $this->travelTo('2026-10-15 12:00:00');
     }
 
     /**
