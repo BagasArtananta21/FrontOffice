@@ -161,6 +161,47 @@ class DisplayDeviceServiceTest extends TestCase
         $this->assertSame(hash('sha256', 'token-UJI'), $this->rawColumn($device, 'token_hash'));
     }
 
+    public function test_claiming_a_free_display_stores_the_hash_of_the_returned_token(): void
+    {
+        $device = $this->device(overrides: ['token_hash' => null]);
+
+        $token = $this->service()->claim($device);
+
+        $this->assertNotNull($token);
+        $this->assertSame(40, strlen($token));
+        $this->assertSame(hash('sha256', $token), $this->rawColumn($device, 'token_hash'));
+    }
+
+    public function test_claiming_a_paired_display_returns_nothing_and_keeps_its_token(): void
+    {
+        $device = $this->device();
+
+        $this->assertNull($this->service()->claim($device));
+        $this->assertSame(hash('sha256', 'token-UJI'), $this->rawColumn($device, 'token_hash'));
+    }
+
+    public function test_only_the_first_of_two_claims_on_the_same_free_display_wins(): void
+    {
+        // Both callers loaded the row while it was still free.
+        $device = $this->device(overrides: ['token_hash' => null]);
+        $sameRowAgain = DisplayDevice::withoutGlobalScope('opd')->findOrFail($device->id);
+
+        $first = $this->service()->claim($device);
+        $second = $this->service()->claim($sameRowAgain);
+
+        $this->assertNotNull($first);
+        $this->assertNull($second);
+        $this->assertSame(hash('sha256', $first), $this->rawColumn($device, 'token_hash'));
+    }
+
+    public function test_claiming_does_not_need_a_pin(): void
+    {
+        $device = $this->device(overrides: ['token_hash' => null]);
+
+        $this->assertNull($this->rawColumn($device, 'pin'));
+        $this->assertNotNull($this->service()->claim($device));
+    }
+
     public function test_unpairing_frees_the_display_for_its_pin(): void
     {
         $device = $this->device();

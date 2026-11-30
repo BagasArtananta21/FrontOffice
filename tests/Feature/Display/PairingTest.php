@@ -88,9 +88,13 @@ class PairingTest extends TestCase
             ->assertCookie(DisplayDevice::COOKIE, self::DISPLAY_TOKEN);
     }
 
-    public function test_a_login_page_request_from_a_paired_display_is_sent_back_to_the_display(): void
+    // Since 30 Nov one browser may hold the display and the admin panel in two
+    // tabs, so a paired display is no longer locked out of /login.
+    public function test_a_paired_display_can_still_open_the_login_page(): void
     {
-        $this->asDisplay()->get(route('login'))->assertRedirect(route('display.show'));
+        $this->withoutVite();
+
+        $this->asDisplay()->get(route('login'))->assertOk();
     }
 
     public function test_the_root_url_from_a_paired_display_is_sent_back_to_the_display(): void
@@ -98,13 +102,22 @@ class PairingTest extends TestCase
         $this->asDisplay()->get('/')->assertRedirect(route('display.show'));
     }
 
-    public function test_a_login_attempt_from_a_paired_display_never_reaches_the_login_logic(): void
+    public function test_an_officer_can_sign_in_from_a_browser_that_holds_the_display(): void
     {
         $this->asDisplay()
             ->post(route('login.store'), ['email' => $this->officer->email, 'password' => 'kata-sandi-uji-123'])
-            ->assertRedirect(route('display.show'));
+            ->assertRedirect(url('/admin'));
 
-        $this->assertGuest();
+        $this->assertAuthenticatedAs($this->officer);
+        $this->asDisplay()->get(route('display.status'))->assertOk();
+    }
+
+    public function test_the_root_url_sends_a_signed_in_officer_to_the_panel_even_with_a_display_cookie(): void
+    {
+        $this->actingAs($this->officer)
+            ->asDisplay()
+            ->get('/')
+            ->assertRedirect(url('/admin'));
     }
 
     public function test_the_same_requests_from_an_ordinary_browser_are_not_redirected_to_the_display(): void

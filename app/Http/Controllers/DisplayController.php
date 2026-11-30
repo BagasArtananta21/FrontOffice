@@ -31,6 +31,8 @@ class DisplayController extends Controller
         'title' => 'Waktu tanda tangan habis',
         'text' => 'Kunjungan Anda tetap tercatat tanpa tanda tangan.',
     ];
+    
+    private const SHOWN_VISIT_SESSION_KEY = 'display_shown_visit';
 
     public function pairForm(): View {
         return view('display.pair');
@@ -41,13 +43,14 @@ class DisplayController extends Controller
         $device = $request->attributes->get('display_device');
         $expiredNow = $this->releaseExpiredSignatureRequest($device);
         $waiting = $device->kunjunganMenunggu;
+        $timedOutSinceShown = $this->timedOutSinceShown($waiting);
 
         return view('display.index', [
             'opd' => $device->opd,
             'bidang' => Bidang::active()->orderBy('nama_bidang')->get(['id', 'nama_bidang']),
             'waitingKey' => $device->waitingKey(),
             'summary' => $waiting ? $this->visitSummary($waiting) : null,
-            'notice' => ($expiredNow || session('display_notice') === 'timeout') ? self::TIMEOUT_NOTICE : null,
+            'notice' => ($expiredNow || $timedOutSinceShown || session('display_notice') === 'timeout') ? self::TIMEOUT_NOTICE : null,            
             'signatureSecondsLeft' => $device->signatureSecondsLeft(),
             'reloadKey' => $device->reloadKey(),
             'clearFormKey' => $device->clearFormKey(),
@@ -201,6 +204,27 @@ class DisplayController extends Controller
         $device->refresh();
 
         return $released;
+    }
+
+    private function timedOutSinceShown(?Kunjungan $waiting): bool
+    {
+        if ($waiting !== null) {
+            session()->put(self::SHOWN_VISIT_SESSION_KEY, $waiting->getKey());
+
+            return false;
+        }
+
+        $shownId = session()->pull(self::SHOWN_VISIT_SESSION_KEY);
+
+        if ($shownId === null) {
+            return false;
+        }
+
+        $visit = Kunjungan::query()->find($shownId);
+
+        return $visit !== null
+            && $visit->tanda_tangan === null
+            && $visit->alasan_tanpa_ttd === Kunjungan::REASON_TIMEOUT;
     }
 
     public function confirmation(): View {
